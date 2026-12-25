@@ -79,13 +79,31 @@ router.post("/login", async (req, res) => {
 
 router.post("/google", async (req, res) => {
   try {
-    const { credential } = req.body;
-    const ticket = await googleClient.verifyIdToken({
-      idToken: credential,
-      audience: process.env.GOOGLE_CLIENT_ID,
-    });
+    const { credential, accessToken } = req.body;
+    let googleId, email, name, picture;
 
-    const { sub: googleId, email, name, picture } = ticket.getPayload();
+    if (accessToken) {
+      const userInfoRes = await fetch("https://googleapis.com", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!userInfoRes.ok) throw new Error("Invalid Google access token");
+      const profile = await userInfoRes.json();
+      googleId = profile.sub;
+      email = profile.email;
+      name = profile.name;
+      picture = profile.picture;
+    } else {
+      const ticket = await googleClient.verifyIdToken({
+        idToken: credential,
+        audience: process.env.GOOGLE_CLIENT_ID,
+      });
+      const payload = ticket.getPayload();
+      googleId = payload.sub;
+      email = payload.email;
+      name = payload.name;
+      picture = payload.picture;
+    }
+
     const now = new Date();
     let user = await User.findOne({ email: email.toLowerCase().trim() });
 
