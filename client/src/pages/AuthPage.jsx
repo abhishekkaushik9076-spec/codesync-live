@@ -26,6 +26,7 @@ const AuthPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    const toastId = toast.loading("Connecting to server...");
 
     try {
       if (mode === "login" || mode === "signup") {
@@ -41,6 +42,7 @@ const AuthPage = () => {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Authentication failed");
+        toast.dismiss(toastId);
         saveSessionAndRedirect(data);
       } else if (mode === "forgot") {
         const res = await fetch(`${backendUrl}/api/auth/forgot-password`, {
@@ -50,6 +52,7 @@ const AuthPage = () => {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Failed to send OTP");
+        toast.dismiss(toastId);
         toast.success(data.message);
         setMode("reset");
       } else if (mode === "reset") {
@@ -60,18 +63,22 @@ const AuthPage = () => {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Reset failed");
+        toast.dismiss(toastId);
         toast.success(data.message);
         setPassword("");
         setMode("login");
       }
     } catch (err) {
-      toast.error(err.message);
+      toast.dismiss(toastId);
+      toast.error(err.message || "Server unreachable, please try again");
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogleSuccess = async (credentialResponse) => {
+    setLoading(true);
+    const toastId = toast.loading("Signing in with Google...");
     try {
       const res = await fetch(`${backendUrl}/api/auth/google`, {
         method: "POST",
@@ -80,9 +87,13 @@ const AuthPage = () => {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Google login failed");
+      toast.dismiss(toastId);
       saveSessionAndRedirect(data);
     } catch (err) {
-      toast.error(err.message);
+      toast.dismiss(toastId);
+      toast.error(err.message || "Google login failed, try Email login");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -108,16 +119,21 @@ const AuthPage = () => {
           {mode === "reset" && "Enter the OTP and set a new password"}
         </p>
 
-        {/* Google OAuth Button (shown on Login & Signup) */}
+        {/* Google OAuth Button (Mobile-friendly width & FedCM disabled for mobile browsers) */}
         {(mode === "login" || mode === "signup") && (
           <>
-            <div className="flex justify-center">
+            <div className="flex justify-center overflow-hidden">
               <GoogleLogin
                 onSuccess={handleGoogleSuccess}
-                onError={() => toast.error("Google Sign-In failed")}
+                onError={() =>
+                  toast.error(
+                    "Google Sign-In blocked on this browser, use Email",
+                  )
+                }
+                use_fedcm_for_prompt={false}
                 theme="filled_black"
                 shape="pill"
-                width="320"
+                width="280"
               />
             </div>
 
