@@ -1,9 +1,3 @@
-import authRoutes from "./routes/auth.js";
-import {
-  protectRoute,
-  verifySocketToken,
-} from "./middleware/authMiddleware.js";
-
 import express from "express";
 import http from "http";
 import { Server } from "socket.io";
@@ -16,20 +10,40 @@ import fs from "fs/promises";
 import path from "path";
 import os from "os";
 import Room from "./models/Room.js";
+import authRoutes from "./routes/auth.js";
+import {
+  protectRoute,
+  verifySocketToken,
+} from "./middleware/authMiddleware.js";
 
 dotenv.config();
 
+const allowedOrigins = [
+  "http://localhost:5173",
+  "https://codesync-live-nu.vercel.app",
+  process.env.CLIENT_URL,
+].filter(Boolean);
+
 const app = express();
-app.use(cors());
+app.use(
+  cors({
+    origin: allowedOrigins,
+    credentials: true,
+  }),
+);
 app.use(express.json());
+app.use("/api/auth", authRoutes);
 
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    origin: allowedOrigins,
     methods: ["GET", "POST"],
+    credentials: true,
   },
 });
+
+io.use(verifySocketToken);
 
 const MAX_ROOM_USERS = 10;
 const userSocketMap = {};
@@ -59,12 +73,21 @@ io.on("connection", (socket) => {
 
     let room = await Room.findOne({ roomId });
     if (!room) {
-      room = await Room.create({ roomId });
+      room = await Room.create({
+        roomId,
+        hostId: socket.user.id,
+        isLocked: false,
+      });
+    } else if (!room.hostId) {
+      room.hostId = socket.user.id;
+      await room.save();
     }
 
     socket.emit("sync-code", {
       code: room.code,
       language: room.language,
+      isHost: room.hostId === socket.user.id,
+      isLocked: room.isLocked,
     });
 
     const clients = getAllConnectedClients(roomId);
@@ -75,6 +98,14 @@ io.on("connection", (socket) => {
         socketId: socket.id,
       });
     });
+  });
+
+  socket.on("toggle-room-lock", async ({ roomId }) => {
+    const room = await Room.findOne({ roomId });
+    if (!room || room.hostId !== socket.user.id) return;
+    room.isLocked = !room.isLocked;
+    await room.save();
+    io.to(roomId).emit("room-lock-updated", { isLocked: room.isLocked });
   });
 
   socket.on("code-change", ({ roomId, code }) => {
@@ -147,7 +178,7 @@ const runCommand = (cmd, cwd) =>
     });
   });
 
-// Fallback to Wandbox API if local compiler is missing
+// Fallback to Wandbox API if local compiler is missing (Render Linux container)
 const runViaWandbox = async (language, code, stdin = "") => {
   const compilerMap = {
     cpp: "gcc-head",
@@ -172,8 +203,8 @@ const runViaWandbox = async (language, code, stdin = "") => {
   };
 };
 
-// Code Execution Endpoint
-app.post("/api/execute", async (req, res) => {
+// Protected Code Execution Endpoint
+app.post("/api/execute", protectRoute, async (req, res) => {
   const { language, code, stdin = "" } = req.body;
 
   try {
@@ -205,7 +236,11 @@ app.post("/api/execute", async (req, res) => {
         );
         await fs.writeFile(src, code);
         const compile = await runCommand(`g++ "${src}" -o "${out}"`, tempDir);
-        if (compile.stderr && compile.stderr.includes("not recognized")) {
+        if (
+          compile.stderr &&
+          (compile.stderr.includes("not recognized") ||
+            compile.stderr.includes("not found"))
+        ) {
           const fallback = await runViaWandbox(language, code, stdin);
           return res.json(fallback);
         }
@@ -223,8 +258,12 @@ app.post("/api/execute", async (req, res) => {
       if (language === "python") {
         const src = path.join(tempDir, "main.py");
         await fs.writeFile(src, code);
-        const run = await runCommand(`python "${src}"`, tempDir);
-        if (run.stderr && run.stderr.includes("not recognized")) {
+        const run = await runCommand(`python3 "${src}"`, tempDir);
+        if (
+          run.stderr &&
+          (run.stderr.includes("not recognized") ||
+            run.stderr.includes("not found"))
+        ) {
           const fallback = await runViaWandbox(language, code, stdin);
           return res.json(fallback);
         }
@@ -239,7 +278,11 @@ app.post("/api/execute", async (req, res) => {
         const src = path.join(tempDir, "Main.java");
         await fs.writeFile(src, code);
         const compile = await runCommand(`javac "${src}"`, tempDir);
-        if (compile.stderr && compile.stderr.includes("not recognized")) {
+        if (
+          compile.stderr &&
+          (compile.stderr.includes("not recognized") ||
+            compile.stderr.includes("not found"))
+        ) {
           const fallback = await runViaWandbox(language, code, stdin);
           return res.json(fallback);
         }
@@ -280,5 +323,3 @@ mongoose
     server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
   })
   .catch((err) => console.error("MongoDB connection error:", err));
-  app.use("/api/auth", authRoutes);
-
