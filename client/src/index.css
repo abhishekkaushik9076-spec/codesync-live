@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+/* Sleek Dark Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #020617;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* Solid background on Code Pad so stars appear ONLY in Sidebar & Output Console */
+.cm-editor,
+.cm-gutters {
+  background-color: #020617 !important;
+}
