@@ -20,7 +20,7 @@ dotenv.config();
 
 const allowedOrigins = [
   "http://localhost:5173",
-  "https://codesync-live-nu.vercel.app",
+  "https://vercel.app",
   process.env.CLIENT_URL,
 ].filter(Boolean);
 
@@ -32,6 +32,10 @@ app.use(
   }),
 );
 app.use(express.json());
+app.use((req, res, next) => {
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+  next();
+});
 app.use("/api/auth", authRoutes);
 
 const server = http.createServer(app);
