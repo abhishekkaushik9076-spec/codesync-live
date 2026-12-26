@@ -12,7 +12,7 @@ const AuthPage = () => {
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const backendUrl = "https://onrender.com";
+  const backendUrl = "https://codesync-live-h18w.onrender.com";
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
   const saveSessionAndRedirect = (data) => {
@@ -316,4 +316,3 @@ const AuthPage = () => {
 };
 
 export default AuthPage;
-
