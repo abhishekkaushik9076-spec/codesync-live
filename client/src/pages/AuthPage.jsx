@@ -12,16 +12,36 @@ const AuthPage = () => {
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const backendUrl = "https://codesync-live-h18w.onrender.com";
 
-    
-     const backendUrl = 
-    "https://codesync-live-h18w.onrender.com";
-  
-
-  // render backend silently wake-up at the time of page load
+  // Page khulte hi Render backend ko silently wake-up karein
   useEffect(() => {
     fetch(`${backendUrl}/`).catch(() => {});
   }, [backendUrl]);
+
+  // Automatic retry helper taaki mobile par pehle click mein hi Render wake-up hokar login ho
+  const fetchWithRetry = async (
+    url,
+    options,
+    toastId,
+    retries = 7,
+    delay = 4000,
+  ) => {
+    for (let i = 0; i < retries; i++) {
+      try {
+        if (i === 1 && toastId) {
+          toast.loading("Waking up server (takes ~25s on free tier)...", {
+            id: toastId,
+          });
+        }
+        const res = await fetch(url, options);
+        return res;
+      } catch (err) {
+        if (i === retries - 1) throw err;
+        await new Promise((r) => setTimeout(r, delay));
+      }
+    }
+  };
 
   const saveSessionAndRedirect = (data) => {
     localStorage.setItem("token", data.token);
@@ -42,32 +62,44 @@ const AuthPage = () => {
         const body =
           mode === "login" ? { email, password } : { name, email, password };
 
-        const res = await fetch(`${backendUrl}${endpoint}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
+        const res = await fetchWithRetry(
+          `${backendUrl}${endpoint}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          },
+          toastId,
+        );
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Authentication failed");
         toast.dismiss(toastId);
         saveSessionAndRedirect(data);
       } else if (mode === "forgot") {
-        const res = await fetch(`${backendUrl}/api/auth/forgot-password`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email }),
-        });
+        const res = await fetchWithRetry(
+          `${backendUrl}/api/auth/forgot-password`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email }),
+          },
+          toastId,
+        );
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Failed to send OTP");
         toast.dismiss(toastId);
         toast.success(data.message);
         setMode("reset");
       } else if (mode === "reset") {
-        const res = await fetch(`${backendUrl}/api/auth/reset-password`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, otp, newPassword: password }),
-        });
+        const res = await fetchWithRetry(
+          `${backendUrl}/api/auth/reset-password`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, otp, newPassword: password }),
+          },
+          toastId,
+        );
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Reset failed");
         toast.dismiss(toastId);
@@ -77,7 +109,7 @@ const AuthPage = () => {
       }
     } catch (err) {
       toast.dismiss(toastId);
-      toast.error(err.message || "Server waking up, please click once more");
+      toast.error(err.message || "Network error, please try again");
     } finally {
       setLoading(false);
     }
@@ -88,18 +120,22 @@ const AuthPage = () => {
       setLoading(true);
       const toastId = toast.loading("Signing in with Google...");
       try {
-        const res = await fetch(`${backendUrl}/api/auth/google`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ accessToken: tokenResponse.access_token }),
-        });
+        const res = await fetchWithRetry(
+          `${backendUrl}/api/auth/google`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ accessToken: tokenResponse.access_token }),
+          },
+          toastId,
+        );
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Google login failed");
         toast.dismiss(toastId);
         saveSessionAndRedirect(data);
       } catch (err) {
         toast.dismiss(toastId);
-        toast.error(err.message || "Server waking up, please click once more");
+        toast.error(err.message || "Google login failed, please try again");
       } finally {
         setLoading(false);
       }
@@ -287,3 +323,4 @@ const AuthPage = () => {
 };
 
 export default AuthPage;
+
