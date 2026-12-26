@@ -206,7 +206,7 @@ const AuthPage = () => {
               disabled={mode === "reset"}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="abhishek@gmail.com.com"
+              placeholder="abhishek@gmail.com"
               className="w-full rounded-xl border border-slate-700 bg-slate-950/90 px-3.5 py-2.5 text-sm text-white outline-none focus:border-indigo-500 disabled:opacity-60"
             />
           </div>
