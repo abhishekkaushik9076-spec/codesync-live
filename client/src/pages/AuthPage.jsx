@@ -13,7 +13,8 @@ const AuthPage = () => {
   const [loading, setLoading] = useState(false);
 
   const rawBackendUrl =
-    import.meta.env.VITE_BACKEND_URL || "https://onrender.com";
+    import.meta.env.VITE_BACKEND_URL ||
+    "https://codesync-live-h18w.onrender.com";
   const backendUrl = rawBackendUrl.replace(/\/+$/, "");
 
   // Page load hote hi Render backend ko silently wake-up karein

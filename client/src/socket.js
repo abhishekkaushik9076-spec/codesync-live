@@ -4,7 +4,7 @@ export const initSocket = async () => {
   const rawUrl =
     import.meta.env.VITE_BACKEND_URL ||
     import.meta.env.VITE_SOCKET_URL ||
-    "https://onrender.com";
+    "https://codesync-live-h18w.onrender.com";
   const backendUrl = rawUrl.replace(/\/+$/, "");
 
   const options = {
