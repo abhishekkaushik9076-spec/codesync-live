@@ -17,7 +17,7 @@ const AuthPage = () => {
     "https://codesync-live-h18w.onrender.com";
   const backendUrl = rawBackendUrl.replace(/\/+$/, "");
 
-  // Page load hote hi Render backend ko silently wake-up karein
+  // render backend silently wake-up at the time of page load
   useEffect(() => {
     fetch(`${backendUrl}/`).catch(() => {});
   }, [backendUrl]);
@@ -286,4 +286,3 @@ const AuthPage = () => {
 };
 
 export default AuthPage;
-

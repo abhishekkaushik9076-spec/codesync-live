@@ -83,9 +83,12 @@ router.post("/google", async (req, res) => {
     let googleId, email, name, picture;
 
     if (accessToken) {
-      const userInfoRes = await fetch("https://googleapis.com", {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
+      const userInfoRes = await fetch(
+        "https://www.googleapis.com/oauth2/v3/userinfo",
+        {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        },
+      );
       if (!userInfoRes.ok) throw new Error("Invalid Google access token");
       const profile = await userInfoRes.json();
       googleId = profile.sub;
