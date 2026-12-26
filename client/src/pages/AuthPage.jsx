@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { useGoogleLogin } from "@react-oauth/google";
 import toast from "react-hot-toast";
 
 const AuthPage = () => {
@@ -12,8 +11,8 @@ const AuthPage = () => {
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const backendUrl = "https://codesync-live-h18w.onrender.com";
-  const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  const backendUrl = "https://onrender.com";
+  const googleClientId = "https://googleusercontent.com";
 
   const saveSessionAndRedirect = (data) => {
     localStorage.setItem("token", data.token);
@@ -22,7 +21,7 @@ const AuthPage = () => {
     navigate("/");
   };
 
-  // Mobile redirect ke baad URL hash (#access_token=...) se token read karke turant login karein
+  // Google redirect ke baad URL hash (#access_token=...) se token read karke turant login karein
   useEffect(() => {
     fetch(`${backendUrl}/`).catch(() => {});
 
@@ -107,34 +106,15 @@ const AuthPage = () => {
     }
   };
 
-  const loginWithGoogle = useGoogleLogin({
-    ux_mode: isMobile ? "redirect" : "popup",
-    redirect_uri: `${window.location.origin}/auth`,
-    onSuccess: async (tokenResponse) => {
-      setLoading(true);
-      const toastId = toast.loading("Signing in with Google...");
-      try {
-        const res = await fetch(`${backendUrl}/api/auth/google`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ accessToken: tokenResponse.access_token }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Google login failed");
-        toast.dismiss(toastId);
-        saveSessionAndRedirect(data);
-      } catch (err) {
-        toast.dismiss(toastId);
-        toast.error(err.message || "Google login failed");
-      } finally {
-        setLoading(false);
-      }
-    },
-    onError: () => {
-      setLoading(false);
-      toast.error("Google Sign-In failed");
-    },
-  });
+  // Direct 1-tap full-page Google OAuth redirect (mobile & desktop dono par 100% reliable)
+  const handleGoogleLogin = () => {
+    const redirectUri = `${window.location.origin}/auth`;
+    const scope = encodeURIComponent("openid email profile");
+    const authUrl = `https://google.com{googleClientId}&redirect_uri=${encodeURIComponent(
+      redirectUri,
+    )}&response_type=token&scope=${scope}&prompt=select_account`;
+    window.location.href = authUrl;
+  };
   return (
     <div className="flex min-h-screen items-center justify-center bg-transparent px-4 py-8 text-white">
       <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-2xl backdrop-blur-md sm:p-8">
@@ -161,7 +141,7 @@ const AuthPage = () => {
             <button
               type="button"
               disabled={loading}
-              onClick={() => loginWithGoogle()}
+              onClick={handleGoogleLogin}
               className="flex w-full items-center justify-center gap-3 rounded-full border border-slate-700 bg-slate-950/90 py-2.5 text-sm font-semibold text-white transition hover:border-indigo-500/50 hover:bg-slate-800 disabled:opacity-50"
             >
               <svg className="h-5 w-5" viewBox="0 0 24 24">
