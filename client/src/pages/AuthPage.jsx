@@ -12,36 +12,8 @@ const AuthPage = () => {
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const backendUrl = "https://codesync-live-h18w.onrender.com";
-
-  // Page khulte hi Render backend ko silently wake-up karein
-  useEffect(() => {
-    fetch(`${backendUrl}/`).catch(() => {});
-  }, [backendUrl]);
-
-  // Automatic retry helper taaki mobile par pehle click mein hi Render wake-up hokar login ho
-  const fetchWithRetry = async (
-    url,
-    options,
-    toastId,
-    retries = 7,
-    delay = 4000,
-  ) => {
-    for (let i = 0; i < retries; i++) {
-      try {
-        if (i === 1 && toastId) {
-          toast.loading("Waking up server (takes ~25s on free tier)...", {
-            id: toastId,
-          });
-        }
-        const res = await fetch(url, options);
-        return res;
-      } catch (err) {
-        if (i === retries - 1) throw err;
-        await new Promise((r) => setTimeout(r, delay));
-      }
-    }
-  };
+  const backendUrl = "https://onrender.com";
+  const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
   const saveSessionAndRedirect = (data) => {
     localStorage.setItem("token", data.token);
@@ -49,6 +21,38 @@ const AuthPage = () => {
     toast.success(`Welcome, ${data.user.name}!`);
     navigate("/");
   };
+
+  // Mobile redirect ke baad URL hash (#access_token=...) se token read karke turant login karein
+  useEffect(() => {
+    fetch(`${backendUrl}/`).catch(() => {});
+
+    const hash = window.location.hash;
+    if (hash && hash.includes("access_token=")) {
+      const params = new URLSearchParams(hash.substring(1));
+      const accessToken = params.get("access_token");
+      if (accessToken) {
+        window.history.replaceState(null, "", window.location.pathname);
+        setLoading(true);
+        const toastId = toast.loading("Completing Google Sign-In...");
+        fetch(`${backendUrl}/api/auth/google`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ accessToken }),
+        })
+          .then(async (res) => {
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Google login failed");
+            toast.dismiss(toastId);
+            saveSessionAndRedirect(data);
+          })
+          .catch((err) => {
+            toast.dismiss(toastId);
+            toast.error(err.message || "Google login failed");
+          })
+          .finally(() => setLoading(false));
+      }
+    }
+  }, [backendUrl]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -62,44 +66,32 @@ const AuthPage = () => {
         const body =
           mode === "login" ? { email, password } : { name, email, password };
 
-        const res = await fetchWithRetry(
-          `${backendUrl}${endpoint}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-          },
-          toastId,
-        );
+        const res = await fetch(`${backendUrl}${endpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Authentication failed");
         toast.dismiss(toastId);
         saveSessionAndRedirect(data);
       } else if (mode === "forgot") {
-        const res = await fetchWithRetry(
-          `${backendUrl}/api/auth/forgot-password`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email }),
-          },
-          toastId,
-        );
+        const res = await fetch(`${backendUrl}/api/auth/forgot-password`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Failed to send OTP");
         toast.dismiss(toastId);
         toast.success(data.message);
         setMode("reset");
       } else if (mode === "reset") {
-        const res = await fetchWithRetry(
-          `${backendUrl}/api/auth/reset-password`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, otp, newPassword: password }),
-          },
-          toastId,
-        );
+        const res = await fetch(`${backendUrl}/api/auth/reset-password`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, otp, newPassword: password }),
+        });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Reset failed");
         toast.dismiss(toastId);
@@ -116,31 +108,32 @@ const AuthPage = () => {
   };
 
   const loginWithGoogle = useGoogleLogin({
+    ux_mode: isMobile ? "redirect" : "popup",
+    redirect_uri: `${window.location.origin}/auth`,
     onSuccess: async (tokenResponse) => {
       setLoading(true);
       const toastId = toast.loading("Signing in with Google...");
       try {
-        const res = await fetchWithRetry(
-          `${backendUrl}/api/auth/google`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ accessToken: tokenResponse.access_token }),
-          },
-          toastId,
-        );
+        const res = await fetch(`${backendUrl}/api/auth/google`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ accessToken: tokenResponse.access_token }),
+        });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Google login failed");
         toast.dismiss(toastId);
         saveSessionAndRedirect(data);
       } catch (err) {
         toast.dismiss(toastId);
-        toast.error(err.message || "Google login failed, please try again");
+        toast.error(err.message || "Google login failed");
       } finally {
         setLoading(false);
       }
     },
-    onError: () => toast.error("Google Sign-In failed"),
+    onError: () => {
+      setLoading(false);
+      toast.error("Google Sign-In failed");
+    },
   });
   return (
     <div className="flex min-h-screen items-center justify-center bg-transparent px-4 py-8 text-white">
