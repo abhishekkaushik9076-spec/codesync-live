@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useGoogleLogin } from "@react-oauth/google";
 import toast from "react-hot-toast";
@@ -12,8 +12,14 @@ const AuthPage = () => {
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const backendUrl =
-    import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
+  const rawBackendUrl =
+    import.meta.env.VITE_BACKEND_URL || "https://onrender.com";
+  const backendUrl = rawBackendUrl.replace(/\/+$/, "");
+
+  // Page load hote hi Render backend ko silently wake-up karein
+  useEffect(() => {
+    fetch(`${backendUrl}/`).catch(() => {});
+  }, [backendUrl]);
 
   const saveSessionAndRedirect = (data) => {
     localStorage.setItem("token", data.token);
@@ -69,7 +75,7 @@ const AuthPage = () => {
       }
     } catch (err) {
       toast.dismiss(toastId);
-      toast.error(err.message || "Server unreachable, please try again");
+      toast.error(err.message || "Server waking up, please click once more");
     } finally {
       setLoading(false);
     }
@@ -91,7 +97,7 @@ const AuthPage = () => {
         saveSessionAndRedirect(data);
       } catch (err) {
         toast.dismiss(toastId);
-        toast.error(err.message || "Google login failed");
+        toast.error(err.message || "Server waking up, please click once more");
       } finally {
         setLoading(false);
       }

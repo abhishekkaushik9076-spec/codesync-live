@@ -1,20 +1,21 @@
 import { io } from "socket.io-client";
 
 export const initSocket = async () => {
+  const rawUrl =
+    import.meta.env.VITE_BACKEND_URL ||
+    import.meta.env.VITE_SOCKET_URL ||
+    "https://onrender.com";
+  const backendUrl = rawUrl.replace(/\/+$/, "");
+
   const options = {
     forceNew: true,
     reconnectionAttempts: 5,
-    timeout: 20000,
-    transports: ["websocket", "polling"],
+    timeout: 30000,
+    transports: ["polling", "websocket"],
     auth: {
       token: localStorage.getItem("token"),
     },
   };
-
-  const backendUrl =
-    import.meta.env.VITE_BACKEND_URL ||
-    import.meta.env.VITE_SOCKET_URL ||
-    "http://localhost:5000";
 
   return io(backendUrl, options);
 };
