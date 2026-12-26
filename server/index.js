@@ -27,12 +27,8 @@ app.use(
     credentials: true,
   }),
 );
-app.options("*", cors());
 app.use(express.json());
-app.use((req, res, next) => {
-  res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
-  next();
-});
+
 app.use("/api/auth", authRoutes);
 
 const server = http.createServer(app);
