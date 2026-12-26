@@ -12,10 +12,11 @@ const AuthPage = () => {
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const rawBackendUrl =
-    import.meta.env.VITE_BACKEND_URL ||
+
+    
+     const backendUrl = 
     "https://codesync-live-h18w.onrender.com";
-  const backendUrl = rawBackendUrl.replace(/\/+$/, "");
+  
 
   // render backend silently wake-up at the time of page load
   useEffect(() => {
