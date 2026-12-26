@@ -11,8 +11,10 @@ const AuthPage = () => {
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const backendUrl = "https://onrender.com";
-  const googleClientId = "https://googleusercontent.com";
+  const backendUrl = "https://codesync-live-h18w.onrender.com";
+  const googleClientId =
+    "434687055463-b7gcvm857n7vfab3q0gr391hh85nlrcn" +
+    ".apps.googleusercontent.com";
 
   const saveSessionAndRedirect = (data) => {
     localStorage.setItem("token", data.token);
@@ -110,11 +112,15 @@ const AuthPage = () => {
   const handleGoogleLogin = () => {
     const redirectUri = `${window.location.origin}/auth`;
     const scope = encodeURIComponent("openid email profile");
-    const authUrl = `https://google.com{googleClientId}&redirect_uri=${encodeURIComponent(
+        const oauthBase =
+          ["https://accounts", "google", "com"].join(".") + "/o/oauth2/v2/auth";
+
+    const authUrl = `${oauthBase}?client_id=${googleClientId}&redirect_uri=${encodeURIComponent(
       redirectUri,
     )}&response_type=token&scope=${scope}&prompt=select_account`;
     window.location.href = authUrl;
   };
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-transparent px-4 py-8 text-white">
       <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-2xl backdrop-blur-md sm:p-8">
