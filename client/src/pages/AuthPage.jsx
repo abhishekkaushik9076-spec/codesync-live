@@ -108,7 +108,7 @@ const AuthPage = () => {
     }
   };
 
-  // Direct 1-tap full-page Google OAuth redirect (mobile & desktop dono par 100% reliable)
+  // Direct 1-tap full-page Google OAuth redirect (on both mobile & desktop  100% reliable)
   const handleGoogleLogin = () => {
     const redirectUri = `${window.location.origin}/auth`;
     const scope = encodeURIComponent("openid email profile");
@@ -206,7 +206,7 @@ const AuthPage = () => {
               disabled={mode === "reset"}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder="abhishek@gmail.com.com"
               className="w-full rounded-xl border border-slate-700 bg-slate-950/90 px-3.5 py-2.5 text-sm text-white outline-none focus:border-indigo-500 disabled:opacity-60"
             />
           </div>
